@@ -1722,7 +1722,7 @@ button:focus-visible,[role="button"]:focus-visible{
   $$('[data-admin-detail]').forEach(btn=>btn.addEventListener('click',()=>openAdminDetails(btn.dataset.adminDetail,btn)));
   $('#admin-detail-close')?.addEventListener('click',()=>{const p=$('#admin-detail-panel');p?.classList.add('hidden');p?.removeAttribute('data-active-kind');$$('#admin-stats-grid .admin-stat-card').forEach(card=>card.setAttribute('aria-expanded','false'));});
   const developerOnly=()=>String(currentUser?.email||'').trim().toLowerCase()==='gui.00sg@gmail.com';
-  const canManageArchive=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');return position.includes('presidente') || position.includes('vice-presidente') || position.includes('vice presidente');};
+  const canManageArchive=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');const name=String(currentProfile?.full_name||'').trim().toLocaleLowerCase('pt-BR');return position.includes('presidente')||['guilherme henrique lopes','welton santana silva'].includes(name);};
   const canManageMemberHistory=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');return developerOnly()||position==='presidente'||position.includes('presidente');};
   const canManageProspects=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');return developerOnly()||position==='presidente'||position.includes('presidente');};
   let prospectPeopleCache=[];
