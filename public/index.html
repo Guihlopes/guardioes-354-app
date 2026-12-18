@@ -1927,7 +1927,6 @@ button:focus-visible,[role="button"]:focus-visible{
     const {data: directory, error: directoryError} = await db
       .from('member_directory')
       .select('full_name, club_position, member_status, rider_type, app_role, is_founder')
-      .neq('member_status','Inativo')
       .order('full_name', {ascending:true});
 
     if (directoryError) {
