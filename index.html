@@ -1728,7 +1728,7 @@ button:focus-visible,[role="button"]:focus-visible{
   let prospectPeopleCache=[];
   async function loadProspectsPanel(){
     const box=$('#prospects-list');if(!box||!canManageProspects())return;box.textContent='Carregando prospects e garupas…';
-    const [directory,profiles]=await Promise.all([db.from('member_directory').select('id,full_name,club_position,member_status,rider_type'),db.from('public_member_profiles').select('id,full_name,phone,motorcycle,pilot_id,photo_url')]);
+    const [directory,profiles]=await Promise.all([db.from('member_directory').select('id,full_name,club_position,member_status,rider_type').eq('is_archived',false),db.from('public_member_profiles').select('id,full_name,phone,motorcycle,pilot_id,photo_url')]);
     if(directory.error){console.error(directory.error);box.textContent='Não foi possível consultar o diretório institucional. Verifique a política SELECT de member_directory.';return;}
     if(profiles.error)console.warn('Dados complementares dos perfis indisponíveis:',profiles.error);
     const profileByName=new Map((profiles.data||[]).map(p=>[String(p.full_name||'').trim().toLocaleLowerCase('pt-BR'),p]));
@@ -1927,6 +1927,7 @@ button:focus-visible,[role="button"]:focus-visible{
     const {data: directory, error: directoryError} = await db
       .from('member_directory')
       .select('full_name, club_position, member_status, rider_type, app_role, is_founder')
+      .eq('is_archived', false)
       .order('full_name', {ascending:true});
 
     if (directoryError) {
