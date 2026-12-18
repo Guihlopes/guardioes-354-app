@@ -977,10 +977,10 @@ button:focus-visible,[role="button"]:focus-visible{
   </header>
   <div id="notifications-overlay" class="notification-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="notifications-title" style="display:none"><section class="notification-panel"><div class="notification-head"><h2 id="notifications-title">🔔 Notificações</h2><button id="notifications-close" class="btn" type="button">Fechar ✕</button></div><div id="notifications-unread-summary" class="muted small" style="margin-bottom:12px"></div><div id="notifications-list"></div></section></div>
   <nav class="mobile-nav" aria-label="Navegação móvel">
-    <button class="active" data-page="home"><span>⌂</span>Início</button><button data-page="members"><span>♟</span>Membros</button><button data-page="agenda"><span>▦</span>Agenda e avisos</button><button data-page="documents"><span>▧</span>Docs</button><button data-page="votes"><span>✓</span>Votos</button><button data-page="profile"><span>♙</span>Perfil</button><button class="admin-only hidden" data-page="admin"><span>⚙</span>Admin</button>
+    <button class="active" data-page="home"><span>⌂</span>Início</button><button data-page="members"><span>♟</span>Membros</button><button class="archive-nav hidden" data-page="archive"><span>▣</span>Arquivo</button><button data-page="agenda"><span>▦</span>Agenda e avisos</button><button data-page="documents"><span>▧</span>Docs</button><button data-page="votes"><span>✓</span>Votos</button><button data-page="profile"><span>♙</span>Perfil</button><button class="admin-only hidden" data-page="admin"><span>⚙</span>Admin</button>
   </nav>
   <nav id="desktop-nav" class="desktop-nav" aria-label="Navegação principal">
-    <button class="nav-btn active" data-page="home">Início</button><button class="nav-btn" data-page="members">Membros</button><button class="nav-btn" data-page="agenda">Agenda e comunicados</button><button class="nav-btn" data-page="documents">Documentos</button><button class="nav-btn" data-page="votes">Votações</button><button class="nav-btn" data-page="profile">Meu perfil</button><button class="nav-btn" data-page="settings">Configurações</button><button class="nav-btn admin-only hidden" data-page="admin">Administração</button>
+    <button class="nav-btn active" data-page="home">Início</button><button class="nav-btn" data-page="members">Membros</button><button class="nav-btn archive-nav hidden" data-page="archive">Arquivo morto</button><button class="nav-btn" data-page="agenda">Agenda e comunicados</button><button class="nav-btn" data-page="documents">Documentos</button><button class="nav-btn" data-page="votes">Votações</button><button class="nav-btn" data-page="profile">Meu perfil</button><button class="nav-btn" data-page="settings">Configurações</button><button class="nav-btn admin-only hidden" data-page="admin">Administração</button>
   </nav>
 
   <main>
@@ -1005,6 +1005,7 @@ button:focus-visible,[role="button"]:focus-visible{
       <div class="callout">O diretório mostra os dados autorizados dos integrantes. Cargos e situação só podem ser alterados pela diretoria; cada membro edita apenas os próprios dados pessoais.</div>
       <div class="card"><div class="section-title" style="margin-top:0"><div><h2>Integrantes</h2><p>Nome, motocicleta e vínculo com o motoclube.</p></div><button class="btn" id="members-refresh">Atualizar</button></div>
       <div id="members-list" class="empty">Carregando integrantes autorizados…</div>
+      <div class="form-actions" style="margin-top:14px"><button class="btn archive-nav hidden" type="button" data-go="archive">▣ Abrir arquivo morto</button></div>
       <div id="member-edit-modal" class="setup-modal hidden" role="dialog" aria-modal="true" aria-labelledby="member-edit-title">
         <div class="setup-modal-card"><div class="eyebrow">Administração · Diretoria</div><h2 id="member-edit-title">Editar integrante</h2>
           <form id="member-edit-form">
@@ -1028,6 +1029,12 @@ button:focus-visible,[role="button"]:focus-visible{
           </form>
         </div>
       </div>
+    </section>
+
+    <section id="page-archive" class="app-page hidden-page">
+      <div class="page-heading"><div><h1>Arquivo morto</h1><p>Integrantes afastados ou desligados. Acesso exclusivo à presidência e vice-presidência.</p></div><button class="btn" id="archive-refresh" type="button">Atualizar</button></div>
+      <div class="callout">Os registros ficam preservados. O retorno de um integrante afastado pode ser feito pela diretoria autorizada.</div>
+      <div id="member-archive-list" class="card"><div class="empty">Carregando arquivo…</div></div>
     </section>
 
     <section id="page-agenda" class="app-page hidden-page">
@@ -1290,20 +1297,23 @@ button:focus-visible,[role="button"]:focus-visible{
     $('#login-screen').classList.add('hidden'); $('#app-screen').classList.remove('hidden');
   }
   function go(page) {
-    const allowed = ['home','members','agenda','documents','votes','profile','settings','admin'];
+    const allowed = ['home','members','archive','agenda','documents','votes','profile','settings','admin'];
     if (!allowed.includes(page)) page = 'home';
     if (page === 'admin' && currentProfile?.role !== 'admin') page = 'home';
+    if (page === 'archive' && !canManageArchive()) page = 'home';
     $$('.app-page').forEach(el => el.classList.add('hidden-page'));
     $('#page-' + page)?.classList.remove('hidden-page');
     $$('[data-page]').forEach(el => el.classList.toggle('active', el.dataset.page === page));
     window.scrollTo({top:0,behavior:'smooth'});
     if (page === 'agenda' && currentUser) loadAgenda();
+    if (page === 'archive' && currentUser) loadMemberArchive();
     if (page === 'admin' && currentProfile?.role === 'admin') loadAdminDashboard();
   }
   function fillProfile(user, p) {
     const developerEmail = String(user?.email || currentUser?.email || '').trim().toLowerCase();
     const prospectsButton = $('#open-prospects-panel');
     if (prospectsButton) { const position=String(p?.club_position||'').trim().toLocaleLowerCase('pt-BR'); const canManage=developerEmail==='gui.00sg@gmail.com'||position==='presidente'||position.includes('presidente'); prospectsButton.classList.toggle('hidden', !canManage); }
+    $$('.archive-nav').forEach(el=>el.classList.toggle('hidden',!canManageArchive()));
     const auditButton = $('#open-audit-log');
     if (auditButton) auditButton.classList.toggle('hidden', developerEmail !== 'gui.00sg@gmail.com');
     const firstName = (p.full_name || 'Integrante').trim().split(/\s+/)[0];
@@ -1712,6 +1722,7 @@ button:focus-visible,[role="button"]:focus-visible{
   $$('[data-admin-detail]').forEach(btn=>btn.addEventListener('click',()=>openAdminDetails(btn.dataset.adminDetail,btn)));
   $('#admin-detail-close')?.addEventListener('click',()=>{const p=$('#admin-detail-panel');p?.classList.add('hidden');p?.removeAttribute('data-active-kind');$$('#admin-stats-grid .admin-stat-card').forEach(card=>card.setAttribute('aria-expanded','false'));});
   const developerOnly=()=>String(currentUser?.email||'').trim().toLowerCase()==='gui.00sg@gmail.com';
+  const canManageArchive=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');return position.includes('presidente') || position.includes('vice-presidente') || position.includes('vice presidente');};
   const canManageMemberHistory=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');return developerOnly()||position==='presidente'||position.includes('presidente');};
   const canManageProspects=()=>{const position=String(currentProfile?.club_position||'').trim().toLocaleLowerCase('pt-BR');return developerOnly()||position==='presidente'||position.includes('presidente');};
   let prospectPeopleCache=[];
@@ -1967,13 +1978,14 @@ button:focus-visible,[role="button"]:focus-visible{
       const position = roster?.position || p.club_position || m.club_position || (m.is_founder ? 'Fundador' : 'Integrante');
       const motorcycle = p.motorcycle || '';
       const status = m.member_status || p.member_status || roster?.status || 'Ativo';
+      const isFounder = !!m.is_founder;
       const riderType = m.rider_type || p.rider_type || roster?.type || 'Piloto';
       const linkedPilot = p.pilot_id ? profileById.get(p.pilot_id)?.full_name : '';
-      return {name:m.full_name, position, motorcycle, phone:p.phone||'', photoUrl:p.photo_url||'', status, riderType, linkedPilot, order:roster?.order ?? 9999};
+      return {name:m.full_name, position, motorcycle, phone:p.phone||'', photoUrl:p.photo_url||'', status, riderType, linkedPilot, isFounder, order:roster?.order ?? 9999};
     }).sort((a,b) => a.order-b.order || a.name.localeCompare(b.name,'pt-BR'));
 
     box.className = '';
-    box.innerHTML = members.map(m => `<div class="list-row member-row" data-member-name="${escapeHtml(m.name)}" data-member-position="${escapeHtml(m.position)}" data-member-status="${escapeHtml(m.status)}" data-member-type="${escapeHtml(m.riderType)}" role="button" tabindex="0" aria-expanded="false"><div class="member-summary"><div class="member-avatar">${m.photoUrl ? '<img src="'+escapeHtml(m.photoUrl)+'" alt="" loading="lazy">':'<span aria-hidden="true">♟</span>'}</div><div class="list-main"><strong>${escapeHtml(m.name||'Integrante')}</strong><small>${escapeHtml(m.position)}</small></div><span class="badge">${escapeHtml(m.status)} · ${escapeHtml(m.riderType)}</span><span class="member-chevron">＋</span>${currentProfile?.role==='admin' ? '<button class="btn member-edit-btn" type="button" style="flex-shrink:0">Editar</button>' : ''}${canManageMemberHistory() ? '<button class="btn member-history-btn" type="button" style="flex-shrink:0">Histórico</button>' : ''}</div><div class="member-details"><div><strong>Categoria:</strong> ${escapeHtml(m.riderType)}</div><div><strong>Situação:</strong> ${escapeHtml(m.status)}</div><div><strong>Telefone:</strong> ${m.phone ? escapeHtml(m.phone) : 'Não informado'}</div>${m.riderType==='Piloto' ? `<div><strong>Motocicleta:</strong> ${m.motorcycle ? escapeHtml(m.motorcycle) : 'Não informada'}</div>` : `<div><strong>Piloto vinculado:</strong> ${m.linkedPilot ? escapeHtml(m.linkedPilot) : 'Não informado'}</div>`}</div></div>`).join('');
+    box.innerHTML = members.map(m => `<div class="list-row member-row" data-member-name="${escapeHtml(m.name)}" data-member-position="${escapeHtml(m.position)}" data-member-status="${escapeHtml(m.status)}" data-member-type="${escapeHtml(m.riderType)}" role="button" tabindex="0" aria-expanded="false"><div class="member-summary"><div class="member-avatar">${m.photoUrl ? '<img src="'+escapeHtml(m.photoUrl)+'" alt="" loading="lazy">':'<span aria-hidden="true">♟</span>'}</div><div class="list-main"><strong>${escapeHtml(m.name||'Integrante')}</strong><small>${escapeHtml(m.position)}</small></div><span class="badge">${escapeHtml(m.status)} · ${escapeHtml(m.riderType)}</span><span class="member-chevron">＋</span>${currentProfile?.role==='admin' ? '<button class="btn member-edit-btn" type="button" style="flex-shrink:0">Editar</button>' : ''}${canManageArchive() && !m.isFounder ? '<button class="btn member-archive-btn" type="button" style="flex-shrink:0">Afastar / desligar</button>' : ''}${canManageMemberHistory() ? '<button class="btn member-history-btn" type="button" style="flex-shrink:0">Histórico</button>' : ''}</div><div class="member-details"><div><strong>Categoria:</strong> ${escapeHtml(m.riderType)}</div><div><strong>Situação:</strong> ${escapeHtml(m.status)}</div><div><strong>Telefone:</strong> ${m.phone ? escapeHtml(m.phone) : 'Não informado'}</div>${m.riderType==='Piloto' ? `<div><strong>Motocicleta:</strong> ${m.motorcycle ? escapeHtml(m.motorcycle) : 'Não informada'}</div>` : `<div><strong>Piloto vinculado:</strong> ${m.linkedPilot ? escapeHtml(m.linkedPilot) : 'Não informado'}</div>`}</div></div>`).join('');
     const openMemberEditor = row => {
       if (currentProfile?.role !== 'admin') return;
       $('#member-edit-name').value = row.dataset.memberName;
@@ -2001,6 +2013,7 @@ button:focus-visible,[role="button"]:focus-visible{
       });
       if (button) button.addEventListener('click', event => { event.stopPropagation(); openMemberEditor(row); });
       const historyButton=row.querySelector('.member-history-btn');if(historyButton)historyButton.addEventListener('click',event=>{event.stopPropagation();openMemberHistory(row.dataset.memberName);});
+      const archiveButton=row.querySelector('.member-archive-btn');if(archiveButton)archiveButton.addEventListener('click',event=>{event.stopPropagation();archiveMember(row.dataset.memberName);});
     });
   }
   function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
@@ -2328,7 +2341,41 @@ $('#member-card-photo-upload')?.addEventListener('change', async (event) => {
       else report.innerHTML=rows.length?rows.map(v=>'<div class="audience-box"><h4>'+escapeHtml(v.title)+'</h4>'+ballots.filter(b=>b.vote_id===v.id).map(b=>'<div class="announcement-meta"><strong>'+escapeHtml(b.voter_name||'Integrante')+'</strong><span>Votou: '+escapeHtml(b.option_selected)+'</span><span>'+new Date(b.created_at).toLocaleString('pt-BR')+'</span></div>').join('')+'</div>').join(''):'<div class="empty">Nenhuma votação criada.</div>';
     }
   }
-  $('#member-edit-cancel')?.addEventListener('click', () => $('#member-edit-modal').classList.add('hidden'));
+  async function archiveMember(personName){
+    if(!canManageArchive()){notice('#app-notice','Apenas Presidente e Vice-Presidente podem movimentar integrantes.');return;}
+    const action=prompt('Digite o tipo de movimentação:\n1 = Afastamento temporário\n2 = Desligamento','1');
+    if(action===null)return;
+    const type=action.trim()==='1'?'Afastamento':action.trim()==='2'?'Desligamento':null;
+    if(!type){notice('#app-notice','Opção inválida.');return;}
+    const reason=prompt('Motivo do '+type.toLowerCase()+' (ex.: voluntário, decisão da diretoria, mudança de cidade):');
+    if(reason===null)return;
+    const details=prompt('Observações adicionais (opcional):')||'';
+    if(!confirm('Confirmar '+type.toLowerCase()+' de '+personName+'? O acesso ao aplicativo será suspenso e o registro ficará no Arquivo Morto.'))return;
+    const {error}=await db.rpc('club_archive_member',{p_person_name:personName,p_action_type:type,p_reason:reason.trim(),p_details:details.trim()});
+    if(error){console.error(error);notice('#app-notice','Não foi possível arquivar. Aplique primeiro a migração SQL do projeto.');return;}
+    notice('#app-notice',personName+' foi movido(a) para o Arquivo Morto.');
+    await loadMembers();
+  }
+  async function loadMemberArchive(){
+    const box=$('#member-archive-list');if(!box)return;
+    if(!canManageArchive()){box.innerHTML='<div class="empty">Área restrita à presidência e vice-presidência.</div>';return;}
+    box.innerHTML='<div class="empty">Carregando arquivo…</div>';
+    const {data,error}=await db.rpc('club_list_member_archive');
+    if(error){console.error(error);box.innerHTML='<div class="empty">Não foi possível carregar. Confira se a migração SQL foi aplicada no Supabase.</div>';return;}
+    if(!data?.length){box.innerHTML='<div class="empty">Nenhum integrante no arquivo morto.</div>';return;}
+    box.innerHTML=data.map(item=>`<div class="list-row" style="align-items:flex-start"><div class="list-icon">▣</div><div class="list-main"><strong>${escapeHtml(item.person_name)}</strong><small>${escapeHtml(item.action_type)} · ${escapeHtml(item.reason||'Sem motivo informado')}</small><small>Movimentação: ${item.action_date?new Date(item.action_date).toLocaleDateString('pt-BR'):'—'} · Registrado em ${new Date(item.created_at).toLocaleString('pt-BR')}</small>${item.details?'<small>'+escapeHtml(item.details)+'</small>':''}</div>${item.action_type==='Afastamento'?'<button class="btn" type="button" data-restore-member="'+escapeHtml(item.person_name)+'">Reintegrar</button>':''}</div>`).join('');
+    box.querySelectorAll('[data-restore-member]').forEach(btn=>btn.addEventListener('click',async()=>{
+      const personName=btn.dataset.restoreMember;
+      if(!confirm('Reintegrar '+personName+' e reativar o acesso ao aplicativo?'))return;
+      btn.disabled=true;
+      const {error}=await db.rpc('club_restore_member',{p_person_name:personName});
+      if(error){console.error(error);notice('#app-notice','Não foi possível reintegrar. Confira a migração SQL.');btn.disabled=false;return;}
+      notice('#app-notice',personName+' foi reintegrado(a).');
+      await Promise.all([loadMemberArchive(),loadMembers()]);
+    }));
+  }
+  $('#archive-refresh')?.addEventListener('click',loadMemberArchive);
+    $('#member-edit-cancel')?.addEventListener('click', () => $('#member-edit-modal').classList.add('hidden'));
   $('#member-edit-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     if (currentProfile?.role !== 'admin') { notice('#member-edit-notice','Somente a diretoria autorizada pode alterar o cadastro.'); return; }
