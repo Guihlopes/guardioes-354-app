@@ -59,6 +59,7 @@ as $$
 declare
   v_profile_active boolean;
   v_member_status text;
+  v_profile_exists boolean := false;
   v_is_founder boolean;
   v_archive_id uuid;
 begin
@@ -75,23 +76,27 @@ begin
     raise exception 'Informe o motivo da movimentação';
   end if;
 
-  select coalesce(bool_or(md.is_founder),false)
-    into v_is_founder
+  select coalesce(bool_or(md.is_founder),false), max(md.member_status)
+    into v_is_founder, v_member_status
     from public.member_directory md
     where lower(trim(md.full_name)) = lower(trim(p_person_name));
   if v_is_founder then
     raise exception 'Fundadores não podem ser arquivados por este procedimento';
   end if;
 
-  select mp.active, mp.member_status
-    into v_profile_active, v_member_status
+  select mp.active
+    into v_profile_active
     from public.member_profiles mp
     where lower(trim(mp.full_name)) = lower(trim(p_person_name))
     order by mp.active desc
     limit 1
     for update;
-  if not found then
-    raise exception 'Perfil do integrante não encontrado';
+  v_profile_exists := found;
+  if not exists (
+    select 1 from public.member_directory md
+    where lower(trim(md.full_name)) = lower(trim(p_person_name))
+  ) then
+    raise exception 'Integrante não encontrado no diretório oficial';
   end if;
   if exists (
     select 1 from public.club_member_archive a
@@ -104,7 +109,7 @@ begin
   insert into public.club_member_archive
     (person_name, action_type, reason, details, previous_member_status, previous_profile_active, created_by)
   values
-    (trim(p_person_name), p_action_type, trim(p_reason), coalesce(trim(p_details),''), v_member_status, coalesce(v_profile_active,true), auth.uid())
+    (trim(p_person_name), p_action_type, trim(p_reason), coalesce(trim(p_details),''), v_member_status, coalesce(v_profile_active,false), auth.uid())
   returning id into v_archive_id;
 
   update public.member_profiles
